@@ -161,7 +161,7 @@ que alguien corra la app en un teléfono: ninguna fila se llena desde un emulado
 | 2 · Recorrido `/` → `/acuse` con el emisor real | | | | | |
 | 3 · Presentación en modo avión (A12) | | | | | |
 | 4 · Repetición rechazada tras reiniciar la app | | | | | |
-| 5 · Pago testnet firmado en el teléfono | | | | | |
+| 5 · Pago testnet firmado en el teléfono (Cavos, `/firma`) | 2026-09-26 | iPhone, build EAS `development` | Sin commit: `main` `1923b6c` + cambios locales de D-87 | ✅ código por correo → cuenta `GAUWBXAO…UNI6Z` → Friendbot → 1 XLM a sí misma, firma verificada antes de Horizon. Antes, tres fallos del kit: 429 al pedir código, sin WebCrypto Ed25519, registro sin token — D-87 | tx `d5041412c2add8b23b36e86d251027e8c99e3e777c09df129ee2a142be2b4232`, ledger 4875303, 05:21:42Z; Horizon: `successful: true`, un `payment` nativo de 1.0000000 de la cuenta a sí misma |
 
 ## Deuda conocida
 

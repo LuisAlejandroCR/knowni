@@ -7,6 +7,30 @@
 
 El razonamiento va aquí, no en el commit. Un commit de este repositorio es una línea.
 
+### D-87 — Un `crypto.subtle` solo Ed25519 para que Cavos firme en el teléfono · 2026-09-26
+
+*Qué se hizo:* `app/src/ed25519-subtle.ts` implementa `generateKey`, `importKey` (`pkcs8`, `raw`),
+`exportKey` (solo pública, `raw`), `sign` y `verify` para Ed25519 con `@noble/curves`, y rehúsa
+cualquier otro algoritmo. `connectCavos` lo instala antes de `Cavos.connect`, y solo si el runtime
+no trae `crypto.subtle`. En `/firma`, el 429 de Cavos al pedir código se vuelve una cuenta
+regresiva, y "Ya tengo un código" lleva al paso del código sin pedir otro (`otp-wait.ts`).
+
+*Por qué:* la primera corrida en el iPhone pasó el código de correo y cayó en `Cavos.connect`:
+"WebCrypto is unavailable. Control keys require a secure context". En `@cavos/kit` 0.2.5, la
+última publicada, la llave de control Stellar es un `WebCryptoControlKey` en toda ruta —la legada
+la genera, la nativa la importa desde la semilla— y Hermes no tiene `crypto.subtle`.
+
+*Lo que no cierra:* la semilla vive en memoria de JS, no en el Secure Enclave, y no se guarda:
+`persist` exige IndexedDB. Al reabrir la app, Cavos encuentra la cuenta registrada sin llave y
+pide aprobar el dispositivo. Sirve para el banco de testnet en una sola sesión, no para dinero
+real. Segundo tropiezo, mismo kit: `HttpWalletRegistry` exige un token de login que
+`NativeCavosAuth` no expone —ni su propio `CavosProvider` lo pasa—, así que `lookup` lanza
+"registry lookup skipped: no login token". Pasar un `registry` propio no sirve: para Stellar,
+`Cavos.connect` no lo reenvía. `connectCavos` llama sin `appId` (el login por correo sí lo usa),
+y sin él el kit no construye el registro ni el relayer: la dirección sale de la llave, Cavos no
+ve su reclamación (la usa para facturar), y cada sesión es una cuenta nueva que fondea Friendbot. Pendiente: reportar ambos a Cavos y quitar los dos rodeos cuando el kit los cubra.
+4 pruebas contrastan firmas con el WebCrypto de Node. Corrido en un iPhone el 2026-09-26: tx `d5041412…4232` en testnet (`verificacion.md`, paso 5).
+
 ### D-86 — El recorrido corre en un iPhone contra el emisor real · 2026-09-25
 
 *Qué se hizo:* EAS reemplaza a Codemagic para iOS (build `development` con `expo-dev-client`, así el
@@ -1972,6 +1996,7 @@ exige el estado `ready` de Cavos, la primera corrida lo dirá.
 | 2026-09-25 | Banco `/prueba`: el teléfono descarga la llave, prueba sobre un ejemplo generado del fixture del circuito y dice cuánto tardó. Fuera del recorrido, porque el recorrido es otro perfil y no hay reclamos reales para el circuito — D-82. 77 pruebas de la app |
 | 2026-09-25 | El verificador, desplegado en testnet, acepta la prueba Groth16 real: `anchor` en `0db7a479…` gasta el nulificador; una señal alterada da `#4` en la red. Y el `.wasm` de CI no era desplegable: `wasm32-unknown-unknown` emite *reference types*; pasa a `wasm32v1-none` — D-83 |
 | 2026-09-25 | Privy en una pantalla: banco `/firma`, passkey → wallet Stellar → 1 XLM a sí misma en testnet, con la firma verificada antes de Horizon. Empaquetar Privy por primera vez destapó peers nativos sin autolinking, polyfills y `jose` en build de Node — D-84. 86 pruebas de la app |
+| 2026-09-26 | Cavos en el iPhone: el código de correo entra, pero `Cavos.connect` exige WebCrypto Ed25519 y Hermes no lo trae. Un `crypto.subtle` solo Ed25519 lo cubre para el banco, y el 429 al pedir código es una cuenta regresiva con atajo "Ya tengo un código" — D-87. 115 pruebas de la app |
 | 2026-09-25 | Privy fuera, Cavos dentro: `/firma` entra por código de correo, fondea con Friendbot y se paga 1 XLM firmando el sobre con `signXdr`; `payQuote` verifica la firma antes de Horizon. El bundle de iOS compila sin Privy — D-85. 87 pruebas de la app |
 | 2026-09-20 | RUAF y ADRES no reemplazan PILA para `solvency`; RUAF mejora `formality` y quita la asimetría de D-12 por esa vía — D-16 |
 

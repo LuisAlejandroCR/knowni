@@ -2,11 +2,12 @@
 // Stellar wallet, and 1 XLM paid to itself. A bench for the physical-device
 // run, outside the journey; the transaction hash on screen is the evidence.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, Text, TextInput } from "react-native";
 import { getRandomBytes } from "expo-crypto";
 import { Body, Button, Card, DemoStamp, Footer, Note, Row, Screen, TabBar, Title, TopBar } from "../src/components.tsx";
 import { connectCavos, createCavosAuth } from "../src/cavos-bridge.ts";
+import { otpWaitSeconds } from "../src/domain/otp-wait.ts";
 import { explorerUrl, fundOnTestnet, selfPaymentTerms } from "../src/domain/self-payment.ts";
 import { payQuote, type PaymentResult } from "../src/domain/stellar-payment.ts";
 import { cavosConfigured, createCavosWallet } from "../src/domain/wallet-cavos.ts";
@@ -56,6 +57,14 @@ function CavosSigner() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
   const [result, setResult] = useState<PaymentResult | undefined>();
+  // Cavos refuses a second code too soon; count its wait down on the button.
+  const [waitLeft, setWaitLeft] = useState(0);
+
+  useEffect(() => {
+    if (waitLeft <= 0) return;
+    const timer = setTimeout(() => setWaitLeft((left) => left - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [waitLeft]);
 
   // One busy flag and one message for every step, so no two calls overlap.
   const run = async (action: () => Promise<void>) => {
@@ -72,9 +81,23 @@ function CavosSigner() {
 
   const sendCode = () =>
     run(async () => {
-      await auth.sendOtp(email.trim());
+      try {
+        await auth.sendOtp(email.trim());
+      } catch (error) {
+        const seconds = otpWaitSeconds(error);
+        if (seconds === undefined) throw error;
+        setWaitLeft(seconds);
+        setMessage("Ya pediste un código hace poco. Revisa tu correo, o espera para pedir otro.");
+        return;
+      }
       setStep("code");
     });
+
+  // A code already in the inbox is still good: go enter it without asking again.
+  const haveCode = () => {
+    setMessage(undefined);
+    setStep("code");
+  };
 
   const verify = () =>
     run(async () => {
@@ -157,14 +180,24 @@ function CavosSigner() {
       </ScrollView>
       <Footer>
         {step === "email" && (
-          <Button onPress={() => void sendCode()} disabled={busy || email.trim() === ""}>
-            {busy ? "Enviando…" : "Enviarme un código"}
-          </Button>
+          <>
+            <Button onPress={() => void sendCode()} disabled={busy || waitLeft > 0 || email.trim() === ""}>
+              {busy ? "Enviando…" : waitLeft > 0 ? `Espera ${waitLeft} s` : "Enviarme un código"}
+            </Button>
+            <Button tone="secondary" onPress={haveCode} disabled={busy || email.trim() === ""}>
+              Ya tengo un código
+            </Button>
+          </>
         )}
         {step === "code" && (
-          <Button onPress={() => void verify()} disabled={busy || code.trim() === ""}>
-            {busy ? "Abriendo…" : "Entrar"}
-          </Button>
+          <>
+            <Button onPress={() => void verify()} disabled={busy || code.trim() === ""}>
+              {busy ? "Abriendo…" : "Entrar"}
+            </Button>
+            <Button tone="secondary" onPress={() => setStep("email")} disabled={busy}>
+              Pedir otro código
+            </Button>
+          </>
         )}
         {step === "wallet" && !funded && (
           <Button onPress={() => void fund()} disabled={busy}>{busy ? "Fondeando…" : "Fondear con Friendbot"}</Button>

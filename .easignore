@@ -1,0 +1,40 @@
+# .easignore: what EAS Build leaves out of the upload. When this file exists EAS
+# reads it instead of .gitignore, so it repeats .gitignore's rules — except the
+# prover's jniLibs: the APK needs libknowni_prover.so, which git never tracks.
+
+# dependencies and build outputs
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.codegraph/
+.expo/
+.expo-export/
+app/android/
+app/ios/
+app/modules/knowni-prover/android/build/
+app/modules/knowni-prover/ios/KnowniProver.xcframework/
+circuits/build/
+.stellar-out/
+
+# secrets and local config
+.env
+.env.local
+.DS_Store
+
+# large artifacts the app does not bundle (the zkey is downloaded at runtime)
+*.ptau
+*.zkey
+*.r1cs
+*.wtns
+*.mp4
+
+# private docs
+docs/*
+!docs/plan.md
+!docs/memoria.md
+!docs/verificacion.md
+!docs/CROMA.md
+!docs/handoff.md
+!docs/wallets.md
+contracts/**/test_snapshots/
